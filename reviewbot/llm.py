@@ -3,15 +3,14 @@
 import hashlib
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Protocol, TypeVar
+from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
 
 BACKOFF_SECONDS = (1, 4)
 MAX_WAIT_SECONDS = 30
-T = TypeVar("T", bound=BaseModel)
 
 
 @dataclass
@@ -79,15 +78,14 @@ def diff_id(diff: str) -> str:
     return hashlib.sha256(diff.encode("utf-8")).hexdigest()[:12]
 
 
-def ask(client: Client, request: Request, schema: type[T], replies: list[Reply]) -> T:
+def ask(client: Client, request: Request, replies: list[Reply]) -> BaseModel:
     """Return a validated answer or raise LLMError. Each reply is kept, including bad ones."""
-    user = request.user
+    attempt = request
     error = ""
     for _ in range(2):
-        attempt = Request(request.role, request.diff, request.system, user, request.schema)
         reply = _complete(client, attempt, replies)
         try:
-            return schema.model_validate_json(reply.text)
+            return request.schema.model_validate_json(reply.text)
         except ValidationError as invalid:
             error = "; ".join(
                 f"{'.'.join(map(str, e['loc'])) or 'output'}: {e['msg']}"
@@ -97,6 +95,7 @@ def ask(client: Client, request: Request, schema: type[T], replies: list[Reply])
                 f"{request.user}\n\nYour previous answer was rejected: {error}\n"
                 "Answer again with JSON that matches the schema."
             )
+            attempt = replace(request, user=user)
     raise LLMError(f"{request.role} output did not match the schema twice ({error})")
 
 

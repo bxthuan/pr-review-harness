@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import Field, ValidationError
 
+from .intake import Intake
 from .schema import RANK, Severity, Strict
 
 
@@ -39,7 +40,7 @@ def load(path: Path) -> Policy:
         raise PolicyError(f"{path.name}: {error}") from error
 
 
-def decide(policy: Policy, intake, items: list, dropped: list) -> tuple[str, list[str]]:
+def decide(policy: Policy, intake: Intake, items: list, dropped: list) -> tuple[str, list[str]]:
     """Return the outcome and why. There is deliberately no "approved" outcome."""
     reasons = []
     if hits := sorted({p for p in intake.paths if policy.sensitive(p)}):

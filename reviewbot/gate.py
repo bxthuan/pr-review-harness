@@ -1,7 +1,6 @@
 """The human decision. Prompts go to stderr so stdout stays a clean comment."""
 
 import sys
-from collections.abc import Callable
 
 from .pipeline import State
 from .report import MARKDOWN, describe
@@ -21,30 +20,25 @@ def _write(text: str) -> None:
     print(text, end="", file=sys.stderr, flush=True)
 
 
-def decide(
-    state: State,
-    style: Markdown = MARKDOWN,
-    read: Callable[[], str] = _read,
-    write: Callable[[str], None] = _write,
-) -> None:
+def decide(state: State, style: Markdown = MARKDOWN) -> None:
     """Record a decision per finding. Anything left undecided stays out of the comment."""
     try:
         for n, item in enumerate(state.items, 1):
-            write(f"\n({n}/{len(state.items)}) {describe(item, style)}\n")
+            _write(f"\n({n}/{len(state.items)}) {describe(item, style)}\n")
             while not item.decision:
-                write(MENU)
-                answer = read().lower()
+                _write(MENU)
+                answer = _read().lower()
                 if answer == "a":
                     item.decision = "accepted"
                 elif answer == "r":
                     item.decision = "rejected"
                 elif answer == "e":
-                    write("New text for the comment (empty to cancel) > ")
-                    if text := read():
+                    _write("New text for the comment (empty to cancel) > ")
+                    if text := _read():
                         item.finding = item.finding.model_copy(update={"reason": text})
                         item.decision = "edited"
                 elif answer == "q":
                     return
     except EOFError:
         left = sum(not item.decision for item in state.items)
-        write(f"\ninput ended: {left} finding(s) left undecided\n")
+        _write(f"\ninput ended: {left} finding(s) left undecided\n")

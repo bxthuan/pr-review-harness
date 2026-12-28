@@ -77,7 +77,7 @@ def propose(state: State, client: Client, rules: policy.Policy, progress: Progre
         step.result = "nothing to send"
         if state.intake.files:
             request = _request("review", state, Review, rules.guidance)
-            review = ask(client, request, Review, state.replies)
+            review = ask(client, request, state.replies)
             proposed += [("model", finding) for finding in review.findings]
             step.result = f"{len(review.findings)} from {_last_call(state)}"
 
@@ -100,7 +100,7 @@ def challenge(state: State, client: Client, rules: policy.Policy, progress: Prog
     targets = [
         i for i in state.items if i.source == "model" and RANK[i.finding.severity] >= threshold
     ]
-    with progress.step("Second AI objects") as step:
+    with progress.step("Second AI checks") as step:
         if not targets:
             step.result = "nothing to challenge"
             return
@@ -119,7 +119,7 @@ def _collect_verdicts(state: State, client: Client, targets: list[Item]) -> None
     )
     request = _request("verify", state, Verification, [], f"\n\nFINDINGS\n{claims}")
     try:
-        verdicts = {v.id: v for v in ask(client, request, Verification, state.replies).verdicts}
+        verdicts = {v.id: v for v in ask(client, request, state.replies).verdicts}
     except LLMError as error:  # losing the second opinion must not lose the finding
         for item in targets:
             item.challenge, item.challenge_reason = "unchecked", str(error)

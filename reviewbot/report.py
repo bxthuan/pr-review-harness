@@ -91,7 +91,7 @@ def calls(replies: list[Reply]) -> dict:
 def record(state: State, mode: str) -> dict:
     """Everything needed to audit a run, or to turn it into an eval case later."""
     return {
-        "time": datetime.now(UTC).isoformat(timespec="seconds"),
+        "time": _now(),
         "mode": mode,
         "diff_id": state.diff_id,
         "prompt_version": prompt_version(),
@@ -110,7 +110,21 @@ def record(state: State, mode: str) -> dict:
     }
 
 
+def record_failure(reason: str, mode: str, replies: list[Reply]) -> dict:
+    return {
+        "time": _now(),
+        "mode": mode,
+        "outcome": "NOT_REVIEWED",
+        "reasons": [reason],
+        **calls(replies),
+    }
+
+
 def append_log(path: Path, entry: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as log:
         log.write(json.dumps({**entry, "user": getpass.getuser()}, ensure_ascii=False) + "\n")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
