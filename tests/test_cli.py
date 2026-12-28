@@ -20,7 +20,9 @@ def go(tmp_path, capsys, monkeypatch):
         monkeypatch.setattr("sys.stdin", io.StringIO(keys))
         code = main([str(diff), *flags], client=client, log=log)
         entry = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
-        return code, capsys.readouterr().out, entry
+        output = capsys.readouterr()
+        run.prompts = output.err
+        return code, output.out, entry
 
     return run
 
@@ -75,6 +77,7 @@ def test_editing_and_wrong_keys(go):
 def test_closed_input_accepts_nothing(go):
     _, out, _ = go(two(), "--interactive", keys="")
     assert "a person kept 0 of 2" in out and "Divides by zero." not in out
+    assert "input ended: 2 finding(s) left undecided" in go.prompts
 
 
 def test_json_output_and_cost(go):

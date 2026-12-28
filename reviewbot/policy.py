@@ -42,8 +42,7 @@ def load(path: Path) -> Policy:
 def decide(policy: Policy, intake, items: list, dropped: list) -> tuple[str, list[str]]:
     """Return the outcome and why. There is deliberately no "approved" outcome."""
     reasons = []
-    paths = [f.path for f in intake.files] + [s.path for s in intake.skipped]
-    if hits := sorted({p for p in paths if policy.sensitive(p)}):
+    if hits := sorted({p for p in intake.paths if policy.sensitive(p)}):
         reasons.append(f"touches sensitive paths: {', '.join(hits)}")
     if unseen := [s.path for s in intake.skipped if s.reason in ("too large", "binary")]:
         reasons.append(f"not reviewed: {', '.join(unseen)}")

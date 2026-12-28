@@ -34,6 +34,7 @@ class Hunk:
 @dataclass
 class FileDiff:
     path: str
+    old_path: str = ""  # set when the file was renamed
     hunks: list[Hunk] = field(default_factory=list)
     binary: bool = False
 
@@ -69,6 +70,8 @@ def parse(text: str) -> ParsedDiff:
         if row.startswith("diff --git "):
             current = FileDiff(_path_from_git_header(row))
             files.append(current)
+        elif row.startswith("rename from ") and current:
+            current.old_path = _unquote(row.removeprefix("rename from "))
         elif row.startswith("rename to ") and current:
             current.path = _unquote(row.removeprefix("rename to "))
         elif row.startswith(("Binary files ", "GIT binary patch")) and current:
@@ -79,6 +82,9 @@ def parse(text: str) -> ParsedDiff:
                 current = FileDiff(path)
                 files.append(current)
             current.path = path
+            old = _unquote(row[4:].split("\t")[0]).removeprefix("a/")
+            if old not in (path, "/dev/null"):
+                current.old_path = old
             i += 1
         elif match := HUNK.match(row):
             if current is None:

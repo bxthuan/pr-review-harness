@@ -1,13 +1,13 @@
-from pathlib import Path
-
 import pytest
+from conftest import ROOT
 
 from reviewbot.__main__ import main
 from reviewbot.diff import parse
 from reviewbot.intake import prepare
 from reviewbot.redact import Redactor
 
-SAMPLE = Path(__file__).parent.parent / "sample_diff.txt"
+SAMPLE = ROOT / "sample_diff.txt"
+LIMIT = 60_000
 
 # Built from parts so secret scanners do not flag this file.
 GITHUB = "ghp_" + "a1B2" * 9
@@ -35,7 +35,7 @@ def added(path, *rows):
     ],
 )
 def test_secrets_never_reach_the_model(line, secret):
-    intake = prepare(parse(added("a.py", line)))
+    intake = prepare(parse(added("a.py", line)), LIMIT)
     assert secret not in intake.text
     assert "[REDACTED:" in intake.text
     assert intake.redactions == 1
@@ -56,7 +56,7 @@ def test_ordinary_code_is_left_alone(line):
 
 def test_private_key_block_is_masked_but_later_hunks_are_not():
     key = ["-----BEGIN RSA PRIVATE " + "KEY-----", "MIIEowIBAAKC"]
-    intake = prepare(parse(added("k.pem", *key) + "@@ -9,0 +9 @@\n+visible = 1\n"))
+    intake = prepare(parse(added("k.pem", *key) + "@@ -9,0 +9 @@\n+visible = 1\n"), LIMIT)
     assert "MIIEow" not in intake.text
     assert "visible = 1" in intake.text
 
@@ -75,3 +75,19 @@ def test_inspect_command(capsys, tmp_path):
     assert main(["inspect", str(SAMPLE)]) == 0
     assert "   14 +         return subtotal * (1 + self.tax_rate)" in capsys.readouterr().out
     assert main(["inspect", str(tmp_path / "missing.txt")]) == 2
+
+
+@pytest.mark.parametrize(("path", "limit"), [("dist/app.js", LIMIT), ("big.py", 5)])
+def test_secret_in_a_skipped_file_is_still_reported(path, limit):
+    intake = prepare(parse(added(path, 'password = "hunter2!"')), limit)
+    assert intake.files == []
+    assert [secret[:2] for secret in intake.added_secrets] == [(path, 1)]
+    assert intake.redactions == 0  # counts only what was masked in text the model sees
+
+
+def test_inspect_uses_the_limit_from_the_policy(capsys, tmp_path):
+    policy = tmp_path / "policy.toml"
+    text = (ROOT / "policy.toml").read_text(encoding="utf-8")
+    policy.write_text(text.replace("max_diff_chars = 60000", "max_diff_chars = 5"), "utf-8")
+    assert main(["inspect", str(SAMPLE), "--policy", str(policy)]) == 0
+    assert "billing/invoice.py (too large)" in capsys.readouterr().out

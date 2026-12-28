@@ -1,5 +1,6 @@
 """The live model client. OpenRouter gives one key and one format for many vendors."""
 
+import http.client
 import json
 import os
 import time
@@ -7,6 +8,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from .diff import decode
 from .llm import LLMError, Reply, Request, TransientError
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -22,7 +24,7 @@ def find_key(env_file: Path) -> str:
     if key := os.environ.get(KEY_NAME, "").strip():
         return key
     if env_file.exists():
-        for row in env_file.read_text(encoding="utf-8-sig").splitlines():
+        for row in decode(env_file.read_bytes()).splitlines():
             name, _, value = row.partition("=")
             if name.strip() == KEY_NAME:
                 return value.strip().strip("\"'")
@@ -59,17 +61,19 @@ class OpenRouterClient:
         body = self._post(payload)
         seconds = time.monotonic() - started
 
+        cost = (body.get("usage") or {}).get("cost")
         if error := body.get("error"):  # can arrive with HTTP 200
             raise _error(error.get("code"), error.get("message"))
         choice = (body.get("choices") or [{}])[0]
         reason = choice.get("finish_reason")
-        if error := choice.get("error"):
-            raise _error(error.get("code"), error.get("message"))
         text = (choice.get("message") or {}).get("content")
+        reply = Reply(text or "", body.get("model", "unknown"), cost, seconds)
+        if error := choice.get("error"):
+            raise _error(error.get("code"), error.get("message"), billed=reply)
         if reason != "stop" or not text:
-            raise LLMError(f"{request.role} answer is incomplete (finish_reason: {reason})")
-        cost = (body.get("usage") or {}).get("cost")
-        return Reply(text, body.get("model", "unknown"), cost, seconds)
+            message = f"{request.role} answer is incomplete (finish_reason: {reason})"
+            raise LLMError(message, billed=reply)
+        return reply
 
     def _post(self, payload: dict) -> dict:
         request = urllib.request.Request(
@@ -86,14 +90,19 @@ class OpenRouterClient:
             except (ValueError, KeyError, TypeError, OSError):
                 message = error.reason
             raise _error(error.code, message, error.headers.get("Retry-After")) from None
-        except (OSError, ValueError) as error:  # no network, timeout, truncated body
+        except urllib.error.URLError as error:  # never connected, so never charged
             raise TransientError(f"OpenRouter could not be reached: {error}") from None
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            # Timeout or truncated body: the model may have run, so the cost is unknown.
+            message = f"OpenRouter did not finish answering: {error!r}"
+            raise TransientError(message, billed=Reply("", "unknown")) from None
 
 
-def _error(code, message, retry_after: str | None = None) -> LLMError:
+def _error(code, message, retry_after: str | None = None, billed: Reply | None = None) -> LLMError:
     text = f"OpenRouter error {code}: {str(message)[:300]}"
-    # 402 with Retry-After means credit is held by calls still running, not that it ran out.
-    if code not in TRANSIENT and not (code == 402 and retry_after):
-        return LLMError(text)
-    wait = float(retry_after) if (retry_after or "").isdigit() else 0
-    return TransientError(text, wait)
+    # This 402 means credit is held by calls still running, not that it ran out.
+    held = code == 402 and "in-flight" in text
+    if code not in TRANSIENT and not held:
+        return LLMError(text, billed)
+    wait = float(retry_after) if (retry_after or "").isdigit() else 10 * held
+    return TransientError(text, wait, billed)

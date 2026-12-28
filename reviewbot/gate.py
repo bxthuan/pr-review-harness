@@ -46,4 +46,5 @@ def decide(
                 elif answer == "q":
                     return
     except EOFError:
-        write("\n")
+        left = sum(not item.decision for item in state.items)
+        write(f"\ninput ended: {left} finding(s) left undecided\n")

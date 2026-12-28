@@ -2,7 +2,7 @@ import pytest
 from conftest import DIFF, ROOT, FakeClient, finding
 
 from reviewbot.diff import decode
-from reviewbot.llm import LLMError, ReplayClient, TransientError
+from reviewbot.llm import LLMError, ReplayClient, Reply, TransientError
 from reviewbot.pipeline import run
 from reviewbot.policy import PolicyError, load
 
@@ -120,3 +120,30 @@ def test_misspelled_policy_key_is_refused(tmp_path):
     path.write_text(text.replace("sensitive_paths", "sensitive_path"), encoding="utf-8")
     with pytest.raises(PolicyError):
         load(path)
+
+
+def test_secret_in_a_generated_file_needs_a_human(rules):
+    text = DIFF.replace("app.py", "dist/app.js").replace("value = 1 / 0", 'password = "hunter2!"')
+    state = run(text, FakeClient(), rules)
+    assert [i.source for i in state.items] == ["rule"]
+    assert state.outcome == "NEEDS_HUMAN"
+
+
+def test_moving_a_file_out_of_a_sensitive_path_needs_a_human(rules):
+    text = "diff --git a/billing/x.py b/lib/x.py\nrename from billing/x.py\nrename to lib/x.py\n"
+    moved = text + DIFF.replace("a/app.py", "a/billing/x.py").replace("b/app.py", "b/lib/x.py")
+    state = run(moved, FakeClient(review()), rules)
+    assert "touches sensitive paths: billing/x.py" in state.reasons
+
+
+def test_cost_of_a_failed_review_is_kept(rules):
+    cut_off = LLMError("cut off", billed=Reply("", "m", 0.02))
+    with pytest.raises(LLMError) as caught:
+        run(DIFF, FakeClient(cut_off), rules)
+    assert [r.cost for r in caught.value.replies] == [0.02]
+
+
+def test_broken_recording_is_an_llm_error(tmp_path):
+    (tmp_path / "x.json").write_text("{", encoding="utf-8")
+    with pytest.raises(LLMError, match="x.json"):
+        ReplayClient(tmp_path)

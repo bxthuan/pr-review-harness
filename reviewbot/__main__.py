@@ -11,6 +11,8 @@ from pathlib import Path
 from .diff import DiffError, decode, parse
 from .intake import prepare
 from .llm import diff_id
+from .pipeline import ROOT
+from .policy import PolicyError, load
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,11 +21,13 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser("inspect", help="show what the model would see")
     inspect.add_argument("diff", type=Path)
+    inspect.add_argument("--policy", type=Path, default=ROOT / "policy.toml")
     args = parser.parse_args(argv)
 
     try:
-        intake = prepare(parse(decode(args.diff.read_bytes())))
-    except (OSError, DiffError) as error:
+        limit = load(args.policy).max_diff_chars
+        intake = prepare(parse(decode(args.diff.read_bytes())), limit)
+    except (OSError, DiffError, PolicyError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 

@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import urllib.error
@@ -92,7 +93,10 @@ def test_incomplete_answers_are_errors(server, answer):
         CLIENT.complete(REQUEST)
 
 
-@pytest.mark.parametrize("problem", [TimeoutError("slow"), urllib.error.URLError("offline")])
+@pytest.mark.parametrize(
+    "problem",
+    [TimeoutError("slow"), urllib.error.URLError("offline"), http.client.IncompleteRead(b"")],
+)
 def test_network_problems_are_transient(server, problem):
     server(problem)
     with pytest.raises(TransientError):
@@ -110,6 +114,20 @@ def test_key_lookup(tmp_path, monkeypatch):
 
 
 def test_credit_held_by_running_calls_is_worth_a_retry(server):
-    server((402, {"Retry-After": "5"}))
-    with pytest.raises(TransientError):
+    server({"error": {"code": 402, "message": "exceeds credits given your in-flight requests"}})
+    with pytest.raises(TransientError) as caught:
         CLIENT.complete(REQUEST)
+    assert caught.value.wait == 10
+
+
+def test_a_cut_off_answer_still_reports_what_it_cost(server):
+    server(ok(finish_reason="length"))
+    with pytest.raises(LLMError) as caught:
+        CLIENT.complete(REQUEST)
+    assert caught.value.billed.cost == 0.02
+
+
+def test_env_file_written_by_powershell(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    (tmp_path / ".env").write_text("OPENROUTER_API_KEY=abc\n", encoding="utf-16")
+    assert find_key(tmp_path / ".env") == "abc"

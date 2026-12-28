@@ -7,6 +7,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .llm import Reply
 from .pipeline import Item, State, prompt_version
 from .style import Markdown
 
@@ -71,17 +72,20 @@ def comment(state: State, mode: str, interactive: bool, style: Markdown = MARKDO
     models = ", ".join(dict.fromkeys(r.model for r in state.replies)) or "none"
     text = f"Model: {models}; diff {state.diff_id}; prompts {prompt_version()}"
     if mode != "replay":
-        cost = total_cost(state)
+        cost = calls(state.replies)["cost_usd"]
         text += f"; cost {'unknown' if cost is None else f'${cost:.4f}'}"
         text += f"; {sum(r.seconds for r in state.replies):.0f}s"
     out.append(style.detail(clean(text)))
     return "\n".join(out)
 
 
-def total_cost(state: State) -> float | None:
-    """None if any call did not report its cost: a partial sum would look like the total."""
-    costs = [reply.cost for reply in state.replies]
-    return None if None in costs else sum(costs)
+def calls(replies: list[Reply]) -> dict:
+    """The total is None if any cost is unknown: a partial sum would look like the total."""
+    costs = [reply.cost for reply in replies]
+    return {
+        "calls": [dataclasses.asdict(reply) for reply in replies],
+        "cost_usd": None if None in costs else sum(costs),
+    }
 
 
 def record(state: State, mode: str) -> dict:
@@ -91,8 +95,7 @@ def record(state: State, mode: str) -> dict:
         "mode": mode,
         "diff_id": state.diff_id,
         "prompt_version": prompt_version(),
-        "calls": [dataclasses.asdict(r) for r in state.replies],
-        "cost_usd": total_cost(state),
+        **calls(state.replies),
         "outcome": state.outcome,
         "reasons": state.reasons,
         "findings": [

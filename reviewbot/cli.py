@@ -56,6 +56,7 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
             "mode": mode,
             "outcome": "NOT_REVIEWED",
             "reasons": [report.clean(str(error))],
+            **report.calls(getattr(error, "replies", [])),
         }
         if args.format == "json":
             print(json.dumps(entry, ensure_ascii=False, indent=2))

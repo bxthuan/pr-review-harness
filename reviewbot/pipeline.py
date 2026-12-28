@@ -51,7 +51,11 @@ def run(diff_text: str, client: Client, rules: policy.Policy) -> State:
     """Raises DiffError or LLMError if the diff could not be reviewed."""
     intake = prepare(parse(diff_text), rules.max_diff_chars)
     state = State(intake, diff_id(intake.text))
-    propose(state, client, rules)
+    try:
+        propose(state, client, rules)
+    except LLMError as error:
+        error.replies = state.replies  # a failed review can still have cost money
+        raise
     challenge(state, client, rules)
     state.outcome, state.reasons = policy.decide(rules, intake, state.items, state.dropped)
     return state
@@ -67,7 +71,7 @@ def propose(state: State, client: Client, rules: policy.Policy) -> None:
 
     kept = []
     for source, finding in proposed:
-        problem = checks.evidence_problem(finding, state.intake.files)
+        problem = source == "model" and checks.evidence_problem(finding, state.intake.files)
         if problem:
             state.dropped.append(Dropped(finding, problem))
         else:

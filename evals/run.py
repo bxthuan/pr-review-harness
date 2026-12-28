@@ -67,7 +67,7 @@ def run_case(case: dict, client, rules) -> dict:
     try:
         state = run(text, client, rules)
     except LLMError as error:
-        return {"case": case["name"], "error": str(error), "cost_usd": None}
+        return {"case": case["name"], "error": str(error), **report.calls(error.replies)}
     entry = report.record(state, client.mode)
     return {"case": case["name"], **score(case, state), "cost_usd": entry["cost_usd"], "run": entry}
 
