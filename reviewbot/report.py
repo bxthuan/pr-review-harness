@@ -13,10 +13,10 @@ from .style import Markdown
 
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 MARKDOWN = Markdown()
-LABELS = {
-    "disputed": "Disputed by the second check",
-    "unchecked": "Second check did not run",
-    "upheld": "Upheld by the second check",
+SECOND_OPINION = {
+    "upheld": "Agrees.",
+    "disputed": "Disagrees, check this one yourself.",
+    "unchecked": "Not available:",
 }
 
 
@@ -27,17 +27,17 @@ def clean(text: str) -> str:
 
 def describe(item: Item, style: Markdown = MARKDOWN) -> str:
     f = item.finding
+    note = "found by code, not AI" if item.source == "rule" else ""
     rows = [
-        style.title(
-            f.severity, f.category, clean(f"{f.path}:{f.line}"), f"{item.id}, by {item.source}"
-        ),
+        style.title(f.severity, f.category, clean(f"{f.path}:{f.line}"), note),
         style.code(clean(f.quote.strip())),
-        clean(f.reason),
-        clean(f"Suggestion: {f.suggestion}"),
+        "",
+        style.field("Problem", clean(f.reason)),
+        style.field("Suggestion", clean(f.suggestion)),
     ]
     if item.challenge:
-        text = clean(f"{LABELS[item.challenge]}: {item.challenge_reason}")
-        rows.append(style.challenge(item.challenge, text))
+        text = clean(f"{SECOND_OPINION[item.challenge]} {item.challenge_reason}")
+        rows.append(style.field("Second opinion", text, item.challenge))
     return "\n".join(rows)
 
 

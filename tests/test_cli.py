@@ -110,3 +110,20 @@ def test_color_still_removes_escape_codes_from_the_model(go):
 def test_color_and_json_are_refused_together(go):
     with pytest.raises(SystemExit):
         go(two(), "--color", "--format", "json")
+
+
+def test_findings_are_labelled_in_plain_words(go):
+    verdicts = [
+        {"id": "F1", "holds": True, "reason": "It does."},
+        {"id": "F2", "holds": False, "reason": "It is fine."},
+    ]
+    _, out, entry = go(FakeClient(two().answers[0], {"verdicts": verdicts}))
+    assert "- **Problem:** Divides by zero." in out
+    assert "- **Suggestion:** Do not." in out
+    assert "- **Second opinion:** Agrees. It does." in out
+    assert "- **Second opinion:** Disagrees, check this one yourself. It is fine." in out
+    assert "F1" not in out and "by model" not in out
+    assert [f["id"] for f in entry["findings"]] == ["F1", "F2"]  # the log keeps the ids
+
+    _, out, _ = go(two())
+    assert "- **Second opinion:** Not available: no verdict returned" in out

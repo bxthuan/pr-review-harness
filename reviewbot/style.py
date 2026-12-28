@@ -18,15 +18,15 @@ class Markdown:
     def outcome(self, name: str) -> str:
         return f"## Review: {name}"
 
-    def title(self, severity: str, category: str, place: str, origin: str) -> str:
-        return f"**{severity.upper()} {category}** `{place}` ({origin})"
+    def title(self, severity: str, category: str, place: str, note: str) -> str:
+        return f"**{severity.upper()} {category}** `{place}`" + (f" ({note})" if note else "")
 
     def code(self, text: str) -> str:
         fence = "`" * max(3, 1 + max((len(run) for run in re.findall("`+", text)), default=0))
         return f"{fence}\n{text}\n{fence}"
 
-    def challenge(self, kind: str, text: str) -> str:
-        return f"_{text}_"
+    def field(self, name: str, text: str, challenge: str = "") -> str:
+        return f"- **{name}:** {text}"
 
     def rule(self) -> str:
         return "\n---"
@@ -45,15 +45,16 @@ class Terminal(Markdown):
     def outcome(self, name: str) -> str:
         return f"Review: {paint(OUTCOME.get(name, f'{BOLD};{RED}'), name)}"
 
-    def title(self, severity: str, category: str, place: str, origin: str) -> str:
+    def title(self, severity: str, category: str, place: str, note: str) -> str:
         label = paint(SEVERITY[severity], f"{severity.upper()} {category}")
-        return f"{label} {paint(BLUE, place)} {paint(GREY, f'({origin})')}"
+        return f"{label}  {paint(BLUE, place)}" + (f"  {paint(GREY, f'({note})')}" if note else "")
 
     def code(self, text: str) -> str:
         return "\n".join(f"  {paint(GREY, '|')} {paint(BOLD, row)}" for row in text.split("\n"))
 
-    def challenge(self, kind: str, text: str) -> str:
-        return paint(CHALLENGE[kind], text)
+    def field(self, name: str, text: str, challenge: str = "") -> str:
+        label = f"{name + ':':<16}"
+        return paint(BOLD, label) + (paint(CHALLENGE[challenge], text) if challenge else text)
 
     def rule(self) -> str:
         return "\n" + paint(GREY, "-" * 40)
