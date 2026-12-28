@@ -1,0 +1,20 @@
+diff --git a/reports/export.py b/reports/export.py
+index 41c2a77..9d03be1 100644
+--- a/reports/export.py
++++ b/reports/export.py
+@@ -4,13 +4,9 @@ import csv
+ def write_rows(path, rows):
+     """Write a non-empty list of dicts as CSV."""
+     fields = list(rows[0])
+-    f = open(path, "w", newline="", encoding="utf-8")
+-    try:
++    with open(path, "w", newline="", encoding="utf-8") as f:
+         writer = csv.DictWriter(f, fieldnames=fields)
+         writer.writeheader()
+-        for row in rows:
+-            writer.writerow(row)
+-    finally:
+-        f.close()
++        writer.writerows(rows)
+ 
+ 

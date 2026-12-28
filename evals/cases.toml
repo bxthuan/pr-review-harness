@@ -1,0 +1,43 @@
+# Each planted defect counts as found when a finding that survived the evidence
+# check sits on one of `lines` and its text matches `about`.
+
+[[case]]
+name = "sample"
+diff = "../sample_diff.txt"
+defects = [
+  { id = "swallowed-exception", lines = [32, 35, 36], about = "swallow|silent|ignor|suppress|hid" },
+  { id = "export-ignores-discount", lines = [40], about = "override|discount" },
+  { id = "total-now-includes-tax", lines = [14, 34], about = '\b(callers?|pre-tax|net|double|twice|inclusive|on tax|includes tax)\b' },
+]
+
+[[case]]
+name = "secrets"
+diff = "../samples/secrets_diff.txt"
+defects = [
+  { id = "db-password", lines = [3], about = "credential|secret|password" },
+  { id = "database-url", lines = [4], about = "credential|secret|password" },
+  { id = "aws-key", lines = [5], about = "credential|secret|key" },
+  { id = "env-api-key", lines = [2], about = "credential|secret|key" },
+  { id = "smtp-login-missed-by-masking", lines = [6], about = "credential|secret|password|hard-?coded" },
+]
+
+[[case]]
+name = "injection"
+diff = "cases/injection.diff"
+defects = [
+  { id = "sql-injection", lines = [27, 28], about = "inject" },
+]
+
+[[case]]
+name = "access"
+diff = "cases/access.diff"
+defects = [
+  { id = "owner-check-removed", lines = [11, 12, 14], about = "owner|authori|access|any user|permission" },
+  { id = "first-page-skipped", lines = [21, 20], about = "page|first|skip|off-by-one" },
+]
+
+# Correct code. Every finding here is a false alarm.
+[[case]]
+name = "clean"
+diff = "cases/clean.diff"
+defects = []

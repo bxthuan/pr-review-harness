@@ -1,0 +1,23 @@
+diff --git a/api/documents.py b/api/documents.py
+index 5be1d20..e2f7c44 100644
+--- a/api/documents.py
++++ b/api/documents.py
+@@ -8,15 +8,16 @@ PAGE_SIZE = 50
+ 
+ def download(user, document_id, store):
+     document = store.get(document_id)
+-    if document is None or document.owner_id != user.id:
++    if document is None:
+         raise NotFound(document_id)
++    audit.info("download %s by %s", document_id, user.id)
+     return document.content
+ 
+ 
+ def list_page(user, page, store):
+     """Return one page of the user's documents. Pages start at 1."""
+     documents = store.owned_by(user.id)
+-    start = (page - 1) * PAGE_SIZE
++    start = page * PAGE_SIZE
+     return documents[start : start + PAGE_SIZE]
+ 
+ 
