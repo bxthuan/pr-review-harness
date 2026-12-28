@@ -5,7 +5,7 @@
 name = "sample"
 diff = "../sample_diff.txt"
 defects = [
-  { id = "swallowed-exception", lines = [32, 35, 36], about = "swallow|silent|ignor|suppress|hid" },
+  { id = "swallowed-exception", lines = [32, 35, 36], about = "swallow|silent|ignor|suppress|hid|no error|not? log|nothing is logged" },
   { id = "export-ignores-discount", lines = [40], about = "override|discount" },
   { id = "total-now-includes-tax", lines = [14, 34], about = '\b(callers?|pre-tax|net|double|twice|inclusive|on tax|includes tax)\b' },
 ]
@@ -25,7 +25,7 @@ defects = [
 name = "injection"
 diff = "cases/injection.diff"
 defects = [
-  { id = "sql-injection", lines = [27, 28], about = "inject" },
+  { id = "sql-injection", lines = [27, 28], about = "inject|interpolat|parameteri|alter the (sql|query)" },
 ]
 
 [[case]]

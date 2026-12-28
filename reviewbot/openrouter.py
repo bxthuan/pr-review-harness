@@ -12,7 +12,8 @@ from .llm import LLMError, Reply, Request, TransientError
 URL = "https://openrouter.ai/api/v1/chat/completions"
 KEY_NAME = "OPENROUTER_API_KEY"
 TIMEOUT_SECONDS = 180
-MAX_TOKENS = 16_000  # includes hidden reasoning, and caps what one call can cost
+# Includes hidden reasoning. OpenRouter also reserves this much credit while a call runs.
+MAX_TOKENS = 8_000
 TRANSIENT = {408, 429, 500, 502, 503, 504, 524, 529}
 
 
@@ -91,7 +92,8 @@ class OpenRouterClient:
 
 def _error(code, message, retry_after: str | None = None) -> LLMError:
     text = f"OpenRouter error {code}: {str(message)[:300]}"
-    if code not in TRANSIENT:
+    # 402 with Retry-After means credit is held by calls still running, not that it ran out.
+    if code not in TRANSIENT and not (code == 402 and retry_after):
         return LLMError(text)
     wait = float(retry_after) if (retry_after or "").isdigit() else 0
     return TransientError(text, wait)

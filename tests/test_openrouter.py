@@ -107,3 +107,9 @@ def test_key_lookup(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY")
     assert find_key(env) == "from-file"
     assert find_key(tmp_path / "missing") == ""
+
+
+def test_credit_held_by_running_calls_is_worth_a_retry(server):
+    server((402, {"Retry-After": "5"}))
+    with pytest.raises(TransientError):
+        CLIENT.complete(REQUEST)

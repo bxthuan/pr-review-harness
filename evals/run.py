@@ -95,7 +95,7 @@ def main() -> int:
     client = OpenRouterClient(key, models)
 
     jobs = [c for c in load_cases() if not args.case or c["name"] in args.case] * args.repeat
-    with ThreadPoolExecutor(max_workers=5) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(lambda case: run_case(case, client, rules), jobs))
 
     for result in results:
