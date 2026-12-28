@@ -7,18 +7,13 @@ This repo hardens one agent. The next agents (security review, test planning, gr
 **The idea in one line: an agent earns autonomy with evidence, and loses it the same way.**
 
 ```mermaid
-flowchart TB
-    P[People: direct, approve, set policy]
-    subgraph Catalogue
-        A1[PR review] ~~~ A2[Security review] ~~~ A3[Test planning] ~~~ A4[Grooming]
-    end
-    subgraph Harness[Shared harness]
-        H1[Policy and<br>permissions] ~~~ H2[Evidence<br>checks] ~~~ H3[Skills and<br>add-ons] ~~~ H4[Long-term<br>memory] ~~~ H5[Budgets and<br>kill switch]
-    end
-    R[Agent runtime: deepagents or Claude Agent SDK]
-    T[Traces, evals, replay]
-    P --> Catalogue --> Harness --> R
-    R --> T
+flowchart LR
+    P{{People<br>direct, approve,<br>set policy}}
+    A[Agent catalogue<br>PR review, security review,<br>test planning, grooming]
+    H[Shared harness<br>policy, evidence checks, skills,<br>add-ons, memory, budgets]
+    R([Agent runtime<br>deepagents or<br>Claude Agent SDK])
+    T[Traces, evals,<br>replay]
+    P --> A --> H --> R --> T
     T -->|evidence| P
 ```
 
