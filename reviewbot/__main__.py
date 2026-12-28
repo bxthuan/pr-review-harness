@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .diff import DiffError, decode, parse
 from .intake import prepare
+from .llm import diff_id
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(intake.text)
-    print(f"\nfiles included: {len(intake.files)}, secrets masked: {intake.redactions}")
+    print(f"\ndiff id: {diff_id(intake.text)}")
+    print(f"files included: {len(intake.files)}, secrets masked: {intake.redactions}")
     for item in intake.skipped:
         print(f"not included: {item.path} ({item.reason})")
     for warning in intake.warnings:

@@ -4,7 +4,7 @@ Nothing is dropped silently: each file left out is listed with the reason.
 """
 
 from dataclasses import dataclass, field, replace
-from fnmatch import fnmatch
+from fnmatch import fnmatchcase
 
 from .diff import FileDiff, ParsedDiff
 from .redact import Redactor
@@ -28,6 +28,7 @@ class Intake:
     skipped: list[Skipped] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     redactions: int = 0
+    added_secrets: list[tuple[str, int, str]] = field(default_factory=list)
 
     @property
     def text(self) -> str:
@@ -41,7 +42,7 @@ def prepare(diff: ParsedDiff, max_chars: int = MAX_CHARS) -> Intake:
     for file in diff.files:
         reason = _skip_reason(file)
         if not reason:
-            clean = _redact(file, redactor)
+            clean, added = _redact(file, redactor)
             size = len(render(clean))
             if used + size > max_chars:
                 reason = "too large"
@@ -49,6 +50,7 @@ def prepare(diff: ParsedDiff, max_chars: int = MAX_CHARS) -> Intake:
             intake.skipped.append(Skipped(file.path, reason))
             continue
         used += size
+        intake.added_secrets += added
         intake.files.append(clean)
     intake.redactions = redactor.count
     return intake
@@ -68,19 +70,27 @@ def render(file: FileDiff) -> str:
 def _skip_reason(file: FileDiff) -> str | None:
     if file.binary:
         return "binary"
-    if any(fnmatch(file.path, pattern) for pattern in GENERATED):
+    if any(fnmatchcase(file.path, pattern) for pattern in GENERATED):
         return "generated"
     if not file.hunks:
         return "no text changes"
     return None
 
 
-def _redact(file: FileDiff, redactor: Redactor) -> FileDiff:
+def _redact(file: FileDiff, redactor: Redactor) -> tuple[FileDiff, list[tuple[str, int, str]]]:
+    """Return a masked copy of the file and the (path, line, text) of each secret it adds."""
     hunks = []
+    added = []
     for hunk in file.hunks:
         redactor.start_block()
         section = redactor.line(hunk.section)
         redactor.start_block()
-        lines = [replace(line, text=redactor.line(line.text)) for line in hunk.lines]
+        lines = []
+        for line in hunk.lines:
+            before = redactor.count
+            masked = replace(line, text=redactor.line(line.text))
+            lines.append(masked)
+            if masked.kind == "+" and redactor.count > before:
+                added.append((file.path, masked.new_no, masked.text))
         hunks.append(replace(hunk, section=section, lines=lines))
-    return replace(file, hunks=hunks)
+    return replace(file, hunks=hunks), added
