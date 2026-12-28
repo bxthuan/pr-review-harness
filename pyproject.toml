@@ -21,7 +21,6 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["review_bot.py"]  # inherited as-is until the pipeline replaces it
 target-version = "py311"
 
 [tool.ruff.lint]
