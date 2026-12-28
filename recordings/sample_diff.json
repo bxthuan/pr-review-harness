@@ -1,0 +1,68 @@
+{
+  "diff_id": "82576928b747",
+  "source": "hand-written",
+  "note": "Written by hand to exercise the pipeline, not captured from a model. Two findings are wrong on purpose: the `path.unlink()` one is invented and must be dropped by the evidence check; the tax_rate one quotes real code but reads it wrongly, so the second check disputes it.",
+  "review": {
+    "findings": [
+      {
+        "path": "billing/invoice.py",
+        "line": 14,
+        "quote": "return subtotal * (1 + self.tax_rate) if self.tax_rate else subtotal",
+        "severity": "high",
+        "category": "bug",
+        "reason": "If tax_rate is None, 1 + None raises a TypeError and every untaxed invoice fails.",
+        "suggestion": "Default tax_rate to 0."
+      },
+      {
+        "path": "billing/invoice.py",
+        "line": 34,
+        "quote": "self.total_override = self.total() * (1 - discount)",
+        "severity": "medium",
+        "category": "question",
+        "reason": "total() now includes tax, so the stored override is a tax-inclusive amount where it used to be tax-free. Code that adds tax to total_override would charge it twice.",
+        "suggestion": "Check who reads total_override, and store the pre-tax amount if they add tax."
+      },
+      {
+        "path": "billing/invoice.py",
+        "line": 35,
+        "quote": "except Exception:\n    pass",
+        "severity": "high",
+        "category": "bug",
+        "reason": "Any failure while applying a discount is swallowed. The customer is charged full price and nothing is logged.",
+        "suggestion": "Remove the try/except, or catch the specific error and log it."
+      },
+      {
+        "path": "billing/invoice.py",
+        "line": 40,
+        "quote": "f.write(f\"invoice_id,total\\n{self.id},{self.total()}\\n\")",
+        "severity": "medium",
+        "category": "bug",
+        "reason": "The export writes total(), not total_override, so a discounted invoice is exported at its undiscounted amount.",
+        "suggestion": "Export the amount that is actually charged."
+      },
+      {
+        "path": "billing/invoice.py",
+        "line": 41,
+        "quote": "path.unlink()",
+        "severity": "high",
+        "category": "bug",
+        "reason": "The exported file is deleted before the path is returned.",
+        "suggestion": "Remove the unlink call."
+      }
+    ]
+  },
+  "verify": {
+    "verdicts": [
+      {
+        "id": "F1",
+        "holds": false,
+        "reason": "Line 14 only multiplies when tax_rate is truthy; None and 0 both return subtotal."
+      },
+      {
+        "id": "F2",
+        "holds": true,
+        "reason": "Lines 35-36 catch every exception and do nothing with it."
+      }
+    ]
+  }
+}

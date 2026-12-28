@@ -1,0 +1,15 @@
+# Engineers steer the reviewer here. No code change needed.
+
+# A diff touching any of these always needs a person, whatever the model says.
+sensitive_paths = ["billing/*", "*/billing/*", "*auth*", "*migrations/*", ".github/*", "*.env*"]
+
+needs_human_at = "high"  # findings at or above this severity need a person
+challenge_at = "high"    # findings at or above this severity get a second, adversarial check
+
+max_diff_chars = 60000   # files that do not fit are named in the comment as not reviewed
+
+# Added to the review prompt.
+guidance = [
+  "Money: check rounding, tax and discount order, and which total is reported.",
+  "An exception that is swallowed without a log line is a defect.",
+]

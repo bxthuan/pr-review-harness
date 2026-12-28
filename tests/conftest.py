@@ -1,0 +1,52 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from reviewbot.llm import Reply
+from reviewbot.policy import load
+
+ROOT = Path(__file__).parent.parent
+
+
+class FakeClient:
+    """Plays back a list of answers; an exception in the list is raised."""
+
+    mode = "fake"
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests = []
+
+    def complete(self, request):
+        self.requests.append(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return Reply(answer if isinstance(answer, str) else json.dumps(answer), "fake", 0.01)
+
+
+@pytest.fixture
+def rules():
+    return load(ROOT / "policy.toml")
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda _: None)
+
+
+def finding(**changes):
+    base = {
+        "path": "app.py",
+        "line": 2,
+        "quote": "value = 1 / 0",
+        "severity": "medium",
+        "category": "bug",
+        "reason": "Divides by zero.",
+        "suggestion": "Do not.",
+    }
+    return base | changes
+
+
+DIFF = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n import os\n+value = 1 / 0\n print(1)\n"
