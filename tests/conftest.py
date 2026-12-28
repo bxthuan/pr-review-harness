@@ -32,7 +32,12 @@ def rules():
 
 
 @pytest.fixture(autouse=True)
-def no_waiting(monkeypatch):
+def no_waiting_and_no_paid_calls(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to use the network")
+
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+    monkeypatch.setattr("reviewbot.cli.find_key", lambda env_file: "")
     monkeypatch.setattr("time.sleep", lambda _: None)
 
 

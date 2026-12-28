@@ -4,7 +4,7 @@ import tomllib
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from .schema import RANK, Severity, Strict
 
@@ -13,12 +13,20 @@ class PolicyError(ValueError):
     """policy.toml is missing or wrong."""
 
 
+class Models(Strict):
+    """Per role, tried in order until one answers."""
+
+    review: list[str] = Field(min_length=1)
+    verify: list[str] = Field(min_length=1)
+
+
 class Policy(Strict):
     sensitive_paths: list[str]
     needs_human_at: Severity
     challenge_at: Severity
     max_diff_chars: int
     guidance: list[str]
+    models: Models
 
     def sensitive(self, path: str) -> bool:
         return any(fnmatchcase(path.lower(), p.lower()) for p in self.sensitive_paths)

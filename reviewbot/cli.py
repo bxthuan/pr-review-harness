@@ -10,6 +10,7 @@ from pathlib import Path
 from . import gate, report
 from .diff import DiffError, decode
 from .llm import LLMError, ReplayClient
+from .openrouter import KEY_NAME, OpenRouterClient, find_key
 from .pipeline import ROOT, run
 from .policy import PolicyError, load
 from .style import Terminal
@@ -24,6 +25,9 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
     parser.add_argument("diff", type=Path, help="path to a unified diff")
     parser.add_argument("--interactive", action="store_true", help="decide on each finding")
     parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    parser.add_argument(
+        "--replay", action="store_true", help=f"use recorded answers even if {KEY_NAME} is set"
+    )
     parser.add_argument("--color", action="store_true", help="format the text for a terminal")
     parser.add_argument("--policy", type=Path, default=ROOT / "policy.toml")
     args = parser.parse_args(argv)
@@ -35,9 +39,16 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
 
     mode = "unknown"
     try:
-        client = client or ReplayClient(ROOT / "recordings")
+        rules = load(args.policy)
+        if client is None:
+            key = "" if args.replay else find_key(ROOT / ".env")
+            client = (
+                OpenRouterClient(key, rules.models.model_dump())
+                if key
+                else ReplayClient(ROOT / "recordings")
+            )
         mode = client.mode
-        state = run(decode(args.diff.read_bytes()), client, load(args.policy))
+        state = run(decode(args.diff.read_bytes()), client, rules)
     except (OSError, DiffError, PolicyError, LLMError) as error:
         # Said on stdout too: whoever pipes this into a PR must not get an empty comment.
         entry = {

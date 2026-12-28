@@ -70,20 +70,29 @@ def comment(state: State, mode: str, interactive: bool, style: Markdown = MARKDO
     out += [style.warning(clean(f"Warning: {warning}")) for warning in state.intake.warnings]
     models = ", ".join(dict.fromkeys(r.model for r in state.replies)) or "none"
     text = f"Model: {models}; diff {state.diff_id}; prompts {prompt_version()}"
+    if mode != "replay":
+        cost = total_cost(state)
+        text += f"; cost {'unknown' if cost is None else f'${cost:.4f}'}"
+        text += f"; {sum(r.seconds for r in state.replies):.0f}s"
     out.append(style.detail(clean(text)))
     return "\n".join(out)
 
 
+def total_cost(state: State) -> float | None:
+    """None if any call did not report its cost: a partial sum would look like the total."""
+    costs = [reply.cost for reply in state.replies]
+    return None if None in costs else sum(costs)
+
+
 def record(state: State, mode: str) -> dict:
     """Everything needed to audit a run, or to turn it into an eval case later."""
-    costs = [r.cost for r in state.replies]
     return {
         "time": datetime.now(UTC).isoformat(timespec="seconds"),
         "mode": mode,
         "diff_id": state.diff_id,
         "prompt_version": prompt_version(),
-        "models": [r.model for r in state.replies],
-        "cost_usd": sum(costs) if costs and None not in costs else None,
+        "calls": [dataclasses.asdict(r) for r in state.replies],
+        "cost_usd": total_cost(state),
         "outcome": state.outcome,
         "reasons": state.reasons,
         "findings": [

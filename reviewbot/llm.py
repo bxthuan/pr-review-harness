@@ -10,6 +10,7 @@ from typing import Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 BACKOFF_SECONDS = (1, 4)
+MAX_WAIT_SECONDS = 30
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -19,6 +20,10 @@ class LLMError(Exception):
 
 class TransientError(LLMError):
     """Timeout, rate limit or server error: worth another try."""
+
+    def __init__(self, message: str, wait: float = 0) -> None:
+        super().__init__(message)
+        self.wait = wait  # what the server asked for, in seconds
 
 
 @dataclass
@@ -35,6 +40,7 @@ class Reply:
     text: str
     model: str
     cost: float | None = None  # None means unknown, which is not the same as free
+    seconds: float = 0
 
 
 class Client(Protocol):
@@ -91,6 +97,6 @@ def _complete(client: Client, request: Request) -> Reply:
     for delay in BACKOFF_SECONDS:
         try:
             return client.complete(request)
-        except TransientError:
-            time.sleep(delay)
+        except TransientError as error:
+            time.sleep(min(max(delay, error.wait), MAX_WAIT_SECONDS))
     return client.complete(request)

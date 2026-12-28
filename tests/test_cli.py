@@ -31,7 +31,7 @@ def two():
 
 def test_the_original_command_still_works():
     result = subprocess.run(
-        [sys.executable, "review_bot.py", "sample_diff.txt"],
+        [sys.executable, "review_bot.py", "sample_diff.txt", "--replay"],
         cwd=ROOT,
         capture_output=True,
         encoding="utf-8",

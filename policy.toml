@@ -13,3 +13,10 @@ guidance = [
   "Money: check rounding, tax and discount order, and which total is reported.",
   "An exception that is swallowed without a log line is a defect.",
 ]
+
+# Used when a key is set. The two roles use different vendors on purpose: a model
+# checking its own work tends to repeat its own mistakes. Each fallback stays with
+# the same vendor so that this still holds when the first choice is down.
+[models]
+review = ["anthropic/claude-sonnet-5.6", "anthropic/claude-sonnet-5.5"]
+verify = ["openai/gpt-6.2-sol", "openai/gpt-6.1-sol"]
