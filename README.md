@@ -150,6 +150,8 @@ Intake, model client, evidence check, policy, human gate and run log know little
 3. Post accepted findings to the PR from CI, resuming when a person answers hours later. That is when a workflow engine such as LangGraph earns its place.
 4. Replace the masking patterns with a dedicated scanner such as gitleaks.
 
+**Further out: a platform for the whole catalogue.** Run agents on an existing runtime (deepagents or the Claude Agent SDK) and own the layer above it: skills, add-ons, reviewed long-term memory, tracing, evals and a trust ladder on which agents earn autonomy with evidence. The proposal, including when *not* to build it, is in [docs/PLATFORM.md](docs/PLATFORM.md).
+
 ---
 
 Built with AI assistance (Claude Code). The direction, scope and trade-offs are mine.
