@@ -62,6 +62,16 @@
         "id": "F2",
         "holds": true,
         "reason": "Lines 35-36 catch every exception and do nothing with it."
+      },
+      {
+        "id": "F3",
+        "holds": true,
+        "reason": "Line 14 adds tax to total(), and line 34 stores a value derived from it. Who reads total_override is not visible in the diff."
+      },
+      {
+        "id": "F4",
+        "holds": true,
+        "reason": "Line 40 writes total(), and nothing in the diff makes total() read total_override."
       }
     ]
   }

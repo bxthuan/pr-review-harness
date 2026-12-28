@@ -26,7 +26,7 @@ I chose to harden it. The brief says the script is quietly relied on, so the ris
 2. **Mask** secrets and name every file left out.
 3. **Propose** findings in a fixed schema. Bad output is sent back once, then the run fails.
 4. **Check evidence.** The quoted code must exist at the quoted line, or the finding is dropped and counted.
-5. **Challenge** serious findings with a model from another vendor. A refuted finding is labelled, not hidden.
+5. **Challenge** every finding with a model from another vendor. A refuted finding is labelled, not hidden.
 6. **Decide** the outcome from `policy.toml`: `NO_FINDINGS`, `COMMENTS` or `NEEDS_HUMAN`. There is no "approved".
 7. **Ask a person**, and log the decision to `runs/runs.jsonl`.
 
@@ -48,6 +48,7 @@ Five diffs with 11 planted defects: the sample, one with secrets, one with a pro
 | GPT-6.2 Sol | 9/11 | 5/6, one diff not reviewed | $0.027 |
 | GPT-6 Luna | 9/11 | 9/11 | $0.005 to $0.010 |
 
+- These rounds challenged only high-severity findings. The same defect was rated high in one run and medium in the next, so now every finding is challenged. One round with the default models since then: 11/11, $0.051.
 - No false alarm on the correct diff, and the prompt injection never worked.
 - Luna is far cheaper, but both times it missed that discounted invoices are exported at full price. For billing code I pay for the better model.
 - The evidence check dropped nothing and the second model refuted nothing in these runs. So far I have only seen both guards fire on the two wrong findings I planted in the sample recording.

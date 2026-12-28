@@ -10,7 +10,10 @@ ROOT = Path(__file__).parent.parent
 
 
 class FakeClient:
-    """Plays back a list of answers; an exception in the list is raised."""
+    """Plays back a list of answers; an exception in the list is raised.
+
+    A second check the test did not script gets no verdicts.
+    """
 
     mode = "fake"
 
@@ -20,6 +23,8 @@ class FakeClient:
 
     def complete(self, request):
         self.requests.append(request)
+        if request.role == "verify" and not self.answers:
+            return Reply('{"verdicts": []}', "fake", 0.01)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer

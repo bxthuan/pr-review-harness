@@ -4,7 +4,8 @@
 sensitive_paths = ["billing/*", "*/billing/*", "*auth*", "*migrations/*", ".github/*", "*.env*"]
 
 needs_human_at = "high"  # findings at or above this severity need a person
-challenge_at = "high"    # findings at or above this severity get a second, adversarial check
+challenge_at = "low"     # findings at or above this severity get a second, adversarial check
+                         # "low" means all: the model rates the same defect differently between runs
 
 max_diff_chars = 60000   # files that do not fit are named in the comment as not reviewed
 

@@ -83,7 +83,7 @@ def test_closed_input_accepts_nothing(go):
 def test_json_output_and_cost(go):
     _, out, entry = go(two(), "--format", "json")
     assert json.loads(out)["outcome"] == "COMMENTS"
-    assert entry["cost_usd"] == 0.01
+    assert entry["cost_usd"] == 0.02  # both passes
 
 
 def test_model_text_cannot_drive_the_terminal(go):

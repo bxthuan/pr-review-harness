@@ -19,8 +19,8 @@ def test_sample_end_to_end(rules):
     state = replay("sample_diff.txt", rules)
     assert [(i.finding.line, i.challenge) for i in state.items] == [
         (35, "upheld"),
-        (34, ""),
-        (40, ""),
+        (34, "upheld"),
+        (40, "upheld"),
         (14, "disputed"),
     ]
     assert [d.finding.quote for d in state.dropped] == ["path.unlink()"]
@@ -147,3 +147,10 @@ def test_broken_recording_is_an_llm_error(tmp_path):
     (tmp_path / "x.json").write_text("{", encoding="utf-8")
     with pytest.raises(LLMError, match="x.json"):
         ReplayClient(tmp_path)
+
+
+def test_threshold_decides_which_findings_are_challenged(rules):
+    for level, calls in (("low", 2), ("high", 1)):
+        client = FakeClient(review(finding(severity="medium")))
+        run(DIFF, client, rules.model_copy(update={"challenge_at": level}))
+        assert len(client.requests) == calls
