@@ -13,6 +13,7 @@ from .llm import LLMError, ReplayClient
 from .openrouter import KEY_NAME, OpenRouterClient, find_key
 from .pipeline import ROOT, run
 from .policy import PolicyError, load
+from .progress import Progress
 from .style import Terminal
 
 NOT_REVIEWED = 3  # argparse already uses 2 for a wrong command line
@@ -37,6 +38,7 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
     if args.color and os.name == "nt":
         os.system("")  # switches older Windows consoles to understand colour codes
 
+    progress = Progress(color=args.color)
     mode = "unknown"
     try:
         rules = load(args.policy)
@@ -48,7 +50,7 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
                 else ReplayClient(ROOT / "recordings")
             )
         mode = client.mode
-        state = run(decode(args.diff.read_bytes()), client, rules)
+        state = run(decode(args.diff.read_bytes()), client, rules, progress)
     except (OSError, DiffError, PolicyError, LLMError) as error:
         # Said on stdout too: whoever pipes this into a PR must not get an empty comment.
         entry = {

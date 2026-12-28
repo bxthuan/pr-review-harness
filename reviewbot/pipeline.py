@@ -5,6 +5,7 @@ decides what is posted (see gate.py).
 """
 
 import hashlib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from . import checks, policy
 from .diff import parse
 from .intake import Intake, prepare
 from .llm import Client, LLMError, Reply, Request, ask, diff_id
+from .progress import Progress
 from .schema import RANK, Finding, Review, Verification
 
 ROOT = Path(__file__).parent.parent
@@ -47,47 +49,70 @@ class State:
     reasons: list[str] = field(default_factory=list)
 
 
-def run(diff_text: str, client: Client, rules: policy.Policy) -> State:
+def run(
+    diff_text: str, client: Client, rules: policy.Policy, progress: Progress | None = None
+) -> State:
     """Raises DiffError or LLMError if the diff could not be reviewed."""
-    intake = prepare(parse(diff_text), rules.max_diff_chars)
+    progress = progress or Progress()
+    with progress.step("Reading diff, masking secrets") as step:
+        intake = prepare(parse(diff_text), rules.max_diff_chars)
+        step.result = f"{len(intake.files)} file(s), {intake.redactions} secret(s) masked"
     state = State(intake, diff_id(intake.text))
     try:
-        propose(state, client, rules)
+        propose(state, client, rules, progress)
     except LLMError as error:
         error.replies = state.replies  # a failed review can still have cost money
         raise
-    challenge(state, client, rules)
-    state.outcome, state.reasons = policy.decide(rules, intake, state.items, state.dropped)
+    challenge(state, client, rules, progress)
+    with progress.step("Applying policy.toml") as step:
+        state.outcome, state.reasons = policy.decide(rules, intake, state.items, state.dropped)
+        step.result = state.outcome
     return state
 
 
-def propose(state: State, client: Client, rules: policy.Policy) -> None:
+def propose(state: State, client: Client, rules: policy.Policy, progress: Progress) -> None:
     """Collect findings, keeping only those whose evidence is really in the diff."""
     proposed = [("rule", finding) for finding in checks.secret_findings(state.intake)]
-    if state.intake.files:
-        request = _request("review", state, Review, rules.guidance)
-        review = ask(client, request, Review, state.replies)
-        proposed += [("model", finding) for finding in review.findings]
+    with progress.step("AI is looking for defects") as step:
+        step.result = "nothing to send"
+        if state.intake.files:
+            request = _request("review", state, Review, rules.guidance)
+            review = ask(client, request, Review, state.replies)
+            proposed += [("model", finding) for finding in review.findings]
+            step.result = f"{len(review.findings)} from {_last_call(state)}"
 
     kept = []
-    for source, finding in proposed:
-        problem = source == "model" and checks.evidence_problem(finding, state.intake.files)
-        if problem:
-            state.dropped.append(Dropped(finding, problem))
-        else:
-            kept.append((source, finding))
+    with progress.step("Checking quoted code is real") as step:
+        for source, finding in proposed:
+            problem = source == "model" and checks.evidence_problem(finding, state.intake.files)
+            if problem:
+                state.dropped.append(Dropped(finding, problem))
+            else:
+                kept.append((source, finding))
+        step.result = f"{len(kept)} kept, {len(state.dropped)} dropped"
     kept.sort(key=lambda x: (-RANK[x[1].severity], x[1].path, x[1].line))
     state.items = [Item(f"F{n}", finding, source) for n, (source, finding) in enumerate(kept, 1)]
 
 
-def challenge(state: State, client: Client, rules: policy.Policy) -> None:
+def challenge(state: State, client: Client, rules: policy.Policy, progress: Progress) -> None:
     """Ask a second time, to refute. A refuted finding is labelled, never deleted."""
     threshold = RANK[rules.challenge_at]
     targets = [
         i for i in state.items if i.source == "model" and RANK[i.finding.severity] >= threshold
     ]
-    if not targets:
-        return
+    with progress.step("Second AI objects") as step:
+        if not targets:
+            step.result = "nothing to challenge"
+            return
+        _collect_verdicts(state, client, targets)
+        counts = Counter(item.challenge for item in targets)
+        step.result = ", ".join(f"{n} {name}" for name, n in counts.items())
+        if "unchecked" not in counts:
+            step.result += f" by {_last_call(state)}"
+    state.items.sort(key=lambda i: i.challenge == "disputed")  # stable: disputed ones go last
+
+
+def _collect_verdicts(state: State, client: Client, targets: list[Item]) -> None:
     claims = "\n".join(
         f"[{i.id}] {i.finding.path}:{i.finding.line} {i.finding.quote!r}: {i.finding.reason}"
         for i in targets
@@ -106,7 +131,11 @@ def challenge(state: State, client: Client, rules: policy.Policy) -> None:
         else:
             item.challenge = "upheld" if verdict.holds else "disputed"
             item.challenge_reason = verdict.reason
-    state.items.sort(key=lambda i: i.challenge == "disputed")  # stable: disputed ones go last
+
+
+def _last_call(state: State) -> str:
+    reply = state.replies[-1]
+    return reply.model.split("/")[-1] + (f", ${reply.cost:.4f}" if reply.cost is not None else "")
 
 
 def prompt_version() -> str:

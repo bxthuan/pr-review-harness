@@ -39,6 +39,7 @@ def test_the_original_command_still_works():
         encoding="utf-8",
     )
     assert result.returncode == 0, result.stderr
+    assert result.stderr == ""  # no live status when nobody is watching a terminal
     assert "REPLAY" in result.stdout
     assert "billing/invoice.py:35" in result.stdout
     assert "Dropped 1 finding(s)" in result.stdout
