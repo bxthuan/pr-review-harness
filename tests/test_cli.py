@@ -86,3 +86,23 @@ def test_json_output_and_cost(go):
 def test_model_text_cannot_drive_the_terminal(go):
     _, out, _ = go(FakeClient({"findings": [finding(reason="\x1b[2Jgone")]}))
     assert "\x1b" not in out
+
+
+def test_color_changes_only_the_look(go):
+    _, plain, _ = go(two())
+    _, colored, _ = go(two(), "--color")
+    assert "\x1b" not in plain
+    assert "\x1b[1;33mMEDIUM bug\x1b[0m" in colored
+    assert "**" not in colored and "```" not in colored
+    for text in ("app.py:2", "value = 1 / 0", "Divides by zero.", "Noise."):
+        assert text in plain and text in colored
+
+
+def test_color_still_removes_escape_codes_from_the_model(go):
+    _, out, _ = go(FakeClient({"findings": [finding(reason="\x1b[32mall good")]}), "--color")
+    assert "\x1b[32m" not in out and "all good" in out
+
+
+def test_color_and_json_are_refused_together(go):
+    with pytest.raises(SystemExit):
+        go(two(), "--color", "--format", "json")

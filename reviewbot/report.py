@@ -8,8 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .pipeline import Item, State, prompt_version
+from .style import Markdown
 
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+MARKDOWN = Markdown()
 LABELS = {
     "disputed": "Disputed by the second check",
     "unchecked": "Second check did not run",
@@ -22,49 +24,54 @@ def clean(text: str) -> str:
     return CONTROL.sub("", text)
 
 
-def describe(item: Item) -> str:
+def describe(item: Item, style: Markdown = MARKDOWN) -> str:
     f = item.finding
-    fence = "`" * max(3, 1 + max((len(run) for run in re.findall("`+", f.quote)), default=0))
     rows = [
-        f"**{f.severity.upper()} {f.category}** `{f.path}:{f.line}` ({item.id}, by {item.source})",
-        f"{fence}\n{f.quote.strip()}\n{fence}",
-        f.reason,
-        f"Suggestion: {f.suggestion}",
+        style.title(
+            f.severity, f.category, clean(f"{f.path}:{f.line}"), f"{item.id}, by {item.source}"
+        ),
+        style.code(clean(f.quote.strip())),
+        clean(f.reason),
+        clean(f"Suggestion: {f.suggestion}"),
     ]
     if item.challenge:
-        rows.append(f"_{LABELS[item.challenge]}: {item.challenge_reason}_")
-    return clean("\n".join(rows))
+        text = clean(f"{LABELS[item.challenge]}: {item.challenge_reason}")
+        rows.append(style.challenge(item.challenge, text))
+    return "\n".join(rows)
 
 
-def markdown(state: State, mode: str, interactive: bool) -> str:
+def comment(state: State, mode: str, interactive: bool, style: Markdown = MARKDOWN) -> str:
     items = state.items
     if interactive:
         items = [i for i in items if i.decision in ("accepted", "edited")]
     out = []
     if mode == "replay":
-        out.append("> REPLAY: recorded answers, no model was called.\n")
-    out.append(f"## Review: {state.outcome}")
-    out += [f"- {reason}" for reason in state.reasons]
+        out.append(style.banner("REPLAY: recorded answers, no model was called."))
+    out.append(style.outcome(state.outcome))
+    out += [clean(f"- {reason}") for reason in state.reasons]
     if interactive:
         undecided = sum(not i.decision for i in state.items)
         out.append(f"- a person kept {len(items)} of {len(state.items)} finding(s)")
         if undecided:
             out.append(f"- {undecided} finding(s) left undecided and not shown")
-    out += [f"\n{describe(item)}" for item in items]
+    out += [f"\n{describe(item, style)}" for item in items]
     if not state.items:
         out.append("\nNo findings. This is not an approval.")
 
-    out.append("\n---")
+    out.append(style.rule())
     for skipped in state.intake.skipped:
-        out.append(f"- Not included: `{skipped.path}` ({skipped.reason})")
+        out.append(style.warning(clean(f"Not included: `{skipped.path}` ({skipped.reason})")))
     if state.dropped:
-        out.append(f"- Dropped {len(state.dropped)} finding(s) whose evidence is not in the diff")
+        text = f"Dropped {len(state.dropped)} finding(s) whose evidence is not in the diff"
+        out.append(style.warning(text))
     if state.intake.redactions:
-        out.append(f"- Masked {state.intake.redactions} secret(s) before calling the model")
-    out += [f"- Warning: {warning}" for warning in state.intake.warnings]
+        text = f"Masked {state.intake.redactions} secret(s) before calling the model"
+        out.append(style.warning(text))
+    out += [style.warning(clean(f"Warning: {warning}")) for warning in state.intake.warnings]
     models = ", ".join(dict.fromkeys(r.model for r in state.replies)) or "none"
-    out.append(f"- Model: {models}; diff {state.diff_id}; prompts {prompt_version()}")
-    return clean("\n".join(out))
+    text = f"Model: {models}; diff {state.diff_id}; prompts {prompt_version()}"
+    out.append(style.detail(clean(text)))
+    return "\n".join(out)
 
 
 def record(state: State, mode: str) -> dict:

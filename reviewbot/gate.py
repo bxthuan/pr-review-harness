@@ -4,7 +4,8 @@ import sys
 from collections.abc import Callable
 
 from .pipeline import State
-from .report import describe
+from .report import MARKDOWN, describe
+from .style import Markdown
 
 MENU = "[a]ccept  [r]eject  [e]dit  [q]uit > "
 
@@ -21,12 +22,15 @@ def _write(text: str) -> None:
 
 
 def decide(
-    state: State, read: Callable[[], str] = _read, write: Callable[[str], None] = _write
+    state: State,
+    style: Markdown = MARKDOWN,
+    read: Callable[[], str] = _read,
+    write: Callable[[str], None] = _write,
 ) -> None:
     """Record a decision per finding. Anything left undecided stays out of the comment."""
     try:
         for n, item in enumerate(state.items, 1):
-            write(f"\n({n}/{len(state.items)}) {describe(item)}\n")
+            write(f"\n({n}/{len(state.items)}) {describe(item, style)}\n")
             while not item.decision:
                 write(MENU)
                 answer = read().lower()

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ from .diff import DiffError, decode
 from .llm import LLMError, ReplayClient
 from .pipeline import ROOT, run
 from .policy import PolicyError, load
+from .style import Terminal
 
 NOT_REVIEWED = 3  # argparse already uses 2 for a wrong command line
 
@@ -22,8 +24,14 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
     parser.add_argument("diff", type=Path, help="path to a unified diff")
     parser.add_argument("--interactive", action="store_true", help="decide on each finding")
     parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    parser.add_argument("--color", action="store_true", help="format the text for a terminal")
     parser.add_argument("--policy", type=Path, default=ROOT / "policy.toml")
     args = parser.parse_args(argv)
+    if args.color and args.format == "json":
+        parser.error("--color cannot be combined with --format json")
+    style = Terminal() if args.color else report.MARKDOWN
+    if args.color and os.name == "nt":
+        os.system("")  # switches older Windows consoles to understand colour codes
 
     mode = "unknown"
     try:
@@ -41,17 +49,17 @@ def main(argv: list[str] | None = None, client=None, log: Path = ROOT / "runs/ru
         if args.format == "json":
             print(json.dumps(entry, ensure_ascii=False, indent=2))
         else:
-            print(f"## Review: NOT_REVIEWED\n- {entry['reasons'][0]}")
+            print(f"{style.outcome('NOT_REVIEWED')}\n- {entry['reasons'][0]}")
         _log(log, entry)
         return NOT_REVIEWED
 
     if args.interactive:
-        gate.decide(state)
+        gate.decide(state, style)
     entry = report.record(state, mode)
     if args.format == "json":
         print(json.dumps(entry, ensure_ascii=False, indent=2))
     else:
-        print(report.markdown(state, mode, args.interactive))
+        print(report.comment(state, mode, args.interactive, style))
     _log(log, entry)
     return 0
 
